@@ -14,8 +14,8 @@ export default async function handler(req, res) {
 
 반드시 아래 JSON으로만 응답 (다른 텍스트, 마크다운 금지):
 {"subject": "메일 제목", "body": "메일 본문 전체"}`;
-  const userPrompt = '상황: deadline
-학생이 하고 싶은 말: 교수님 저 내일 과제 제출 하루만 늦게 내도 될까요 감기 걸려서요';
+  const userPrompt = `상황: deadline
+학생이 하고 싶은 말: 교수님 저 내일 과제 제출 하루만 늦게 내도 될까요 감기 걸려서요`;
   const C = [
     ['nvidia/nemotron-3.5-lightning-30b-a3b', { chat_template_kwargs: { enable_thinking: false } }],
     ['nvidia/nemotron-3.5-lightning-30b-a3b', {}],
