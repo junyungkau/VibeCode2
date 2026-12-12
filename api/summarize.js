@@ -10,9 +10,7 @@ export default async function handler(req, res) {
   const { text } = req.body || {};
   if (!text || text.length < 50) return res.status(400).json({ error: '요약할 글이 너무 짧습니다.' });
 
-  const systemPrompt = `Reasoning: low
-
-너는 한국어 요약 전문가다. 주어진 글을 정확히 3줄로 요약한다.
+  const systemPrompt = `너는 한국어 요약 전문가다. 주어진 글을 정확히 3줄로 요약한다.
 
 규칙:
 - 각 줄은 한 문장, 40자 이내로 간결하게
@@ -23,11 +21,7 @@ export default async function handler(req, res) {
 {"lines": ["첫째 줄", "둘째 줄", "셋째 줄"], "keywords": ["키워드1", "키워드2", "키워드3"]}`;
 
   try {
-    const r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: 'openai/gpt-oss-20b',
+    const r = await chat(apiKey, {
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: text.slice(0, 6000) }
@@ -35,7 +29,6 @@ export default async function handler(req, res) {
         temperature: 0.3,
         max_tokens: 3000,
         stream: false
-      })
     });
     if (!r.ok) {
       const detail = (await r.text()).slice(0, 200);
@@ -58,4 +51,21 @@ function extractJson(text) {
   const s = c.indexOf('{'), e = c.lastIndexOf('}');
   if (s === -1 || e === -1) return null;
   try { return JSON.parse(c.slice(s, e + 1)); } catch { return null; }
+}
+
+// 모델은 가끔 단종돼요 (2026-11-18 gpt-oss-20b 종료). 앞 모델이 없어지면 다음 모델로 넘어갑니다.
+const MODELS = ['nvidia/nemotron-3.5-lightning-30b-a3b', 'minimaxai/minimax-m3.1-flash'];
+
+async function chat(apiKey, params) {
+  let r;
+  for (const model of MODELS) {
+    const extra = model.startsWith('nvidia/') ? { chat_template_kwargs: { enable_thinking: false } } : {};
+    r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({ model, ...params, ...extra })
+    });
+    if (r.status !== 404 && r.status !== 410) return r;
+  }
+  return r;
 }
